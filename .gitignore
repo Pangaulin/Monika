@@ -1,7 +1,3 @@
-# Bot secrets
-config.json
-config.example.json
-
 # Logs
 logs
 *.log
