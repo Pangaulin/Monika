@@ -1,9 +1,7 @@
 const { useMainPlayer } = require('discord-player');
 const { Events, Client, ActivityType } = require('discord.js');
-const { DefaultExtractors, SoundCloudExtractor } = require('@discord-player/extractor');
-const { SpotifyExtractor } = require('discord-player-spotify');
+const { SoundCloudExtractor } = require('@discord-player/extractor');
 const { YoutubeExtractor } = require('discord-player-youtubei');
-const { DeezerExtractor, NodeDecryptor } = require('discord-player-deezer');
 
 
 module.exports = {

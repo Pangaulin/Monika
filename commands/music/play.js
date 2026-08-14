@@ -78,10 +78,6 @@ module.exports = {
         const player = useMainPlayer();
         let queue = player.nodes.get(interaction.guild);
         activeSessions.set(interaction.guild.id, true);
-        
-        if (!queue) {
-            queue = await player.nodes.create(interaction.guild)
-        }
 
         if (interaction.member.voice.channel == null) {
             const embed = EmbedBuilder.from(template)
@@ -91,6 +87,10 @@ module.exports = {
             return interaction.reply({
                 embeds: [embed]
             });
+        }
+
+        if (!queue) {
+            queue = await player.nodes.create(interaction.guild)
         }
 
         if (getVoiceConnection(interaction.guild.id)) {
@@ -158,7 +158,7 @@ module.exports = {
                 videoURL = musicToPlay;
             }
             else {
-                const embed = EmbedBuilder.from()
+                const embed = EmbedBuilder.from(template)
                 .setTitle('Unsupported URL')
                 .setDescription('Only YouTube and Spotify URLs are supported for now. You can also type a song name to search instead')
 
@@ -252,14 +252,16 @@ module.exports = {
                         }
 
                         let wait = true;
-                        trackMetadata = `${track.artist} - ${track.name}`
+                        const trackMetadata = `${track.artist} - ${track.name}`
                         if (cache.has(trackMetadata)) {
                             videoURL = cache.get(trackMetadata);
                             wait = false;
                         } else {
                             videoData = await searchYoutubeVideo(trackMetadata);
                             videoURL = videoData?.url;
-                            cache.set(trackMetadata, videoURL);
+                            if (videoURL) {
+                                cache.set(trackMetadata, videoURL);
+                            }
                         }
 
                         if (videoURL && activeSessions.get(interaction.guild.id)) {
@@ -338,8 +340,6 @@ module.exports = {
                 embeds: [embed]
             });
         }
-        
-        console.log(videoData)
         
         return interaction.editReply({
             embeds: [embed],
