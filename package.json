@@ -1,0 +1,33 @@
+{
+  "name": "monika",
+  "version": "1.0.0",
+  "description": "A simple music Discord bot",
+  "license": "ISC",
+  "author": "",
+  "type": "commonjs",
+  "main": "main.js",
+  "scripts": {
+    "test": "node main.js"
+  },
+  "dependencies": {
+    "@discord-player/extractor": "^7.2.0",
+    "@discordjs/voice": "^0.19.2",
+    "canvas": "^3.2.3",
+    "discord-player": "^7.2.0",
+    "discord-player-deezer": "^2.6.0",
+    "discord-player-googlevideo": "^0.2.5",
+    "discord-player-spotify": "^1.1.9",
+    "discord-player-youtubei": "^3.0.0-beta.4",
+    "discord.js": "^14.26.4",
+    "isomorphic-unfetch": "^4.0.2",
+    "musicbrainz-api": "^1.2.1",
+    "play-dl": "^1.9.7",
+    "spotify-url-info": "^3.3.1",
+    "youtube-dl-exec": "^3.1.8",
+    "yt-search": "^2.13.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.5.0"
+  }
+}
