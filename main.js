@@ -42,4 +42,14 @@ for (const folder of eventsFolders) {
 	}
 }
 
+const http = require('node:http');
+const server = http.createServer((req, res) => {
+	res.writeHead(200, { 'Content-Type': 'text/plain' });
+	res.end('Monika is alive');
+});
+const port = process.env.PORT || 8000;
+server.listen(port, () => {
+	console.log(`HTTP health server listening on port ${port}`);
+});
+
 client.login(token);
