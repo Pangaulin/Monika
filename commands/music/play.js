@@ -1,349 +1,306 @@
-const { CommandInteraction, SlashCommandBuilder, EmbedBuilder, Embed, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
-const { useMainPlayer, useQueue } = require('discord-player');
-const yts = require('yt-search');
-const fetch = require('isomorphic-unfetch');
-const { getPreview, getDetails } = require('spotify-url-info')(fetch);
-const { URL } = require('url');
-const { template } = require('../../utils/embed.js');
-const activeSessions = require('../../utils/activesessions.js');
-const cache = require('../../utils/cache.js');
-const { getVoiceConnection } = require("@discordjs/voice");
-
-async function searchYoutubeVideo(track) {
-    const video = await yts(track);
-
-    if (!video?.videos?.length) {
-        return null;
-    }
-
-    let preferred = null;
-
-    const isBadQuery = /video|mv|music video|slowed|reverb|tiktok|speed up|clip/i.test(track);
-
-    if (!isBadQuery) {
-        preferred = video.videos.find(v =>
-            /audio|official audio|topic/i.test(v.title) &&
-            !/video|mv|music video|lyrics|slowed|reverb|tiktok|speed up|clip|8D|4D/i.test(v.title)
-        );
-    }
-
-    return preferred || video.videos[0];
-}
-
-function stringIsAValidUrl(s) {
-    try {
-        let input = s.trim();
-
-        if (!/^https?:\/\//i.test(input)) {
-            input = "https://" + input;
-        }
-
-        const url = new URL(input);
-
-        return ["http:", "https:"].includes(url.protocol);
-    } catch (err) {
-        return false;
-    }
-}
+const { SlashCommandBuilder, EmbedBuilder, MessageFlags, ButtonStyle, ActionRowBuilder, ButtonBuilder } = require('discord.js');
+const { useMainPlayer } = require('discord-player');
+const { cache } = require('../../utils/cache/cache.js');
+const { activeSession } = require('../../utils/cache/session.js');
+const { newEmbed } = require('../../utils/embed');
+const { stringIsAValidUrl, recognizeURL } = require('../../utils/helpers/url.js');
+const { bridgeToYoutube } = require('../../utils/services/spotify/spotify.js');
+const { searchTitle } = require('../../utils/services/youtube/youtube_search.js');
 
 module.exports = {
-    data: new SlashCommandBuilder()
-        .setName('play')
-        .setDescription('Play a song from a search query or a URL')
-        .addStringOption((option) =>
-            option.setName('query')
-                .setDescription('Song name or URL (YouTube or Spotify). Searches YouTube for the track.')
-                .setAutocomplete(true)
-                .setRequired(true)
-        ),
-    /**
-     * @param { CommandInteraction } interaction
-     */
-    async autocomplete(interaction) {
-        const focusedValue = interaction.options.getFocused();
+	data: new SlashCommandBuilder()
+		.setName('play')
+		.setDescription('Play a music from a streaming service (Youtube / Spotify)')
+		.setDMPermission(false)
+		.addStringOption((option) =>
+			option.setName('query')
+				.setDescription('Youtube / Spotify link or YouTube query')
+				.setRequired(true)
+				.setAutocomplete(true),
+		),
+	/**
+	 * @param { import('discord.js').CommandInteraction } interaction
+	 */
+	async autocomplete(interaction) {
+		const focusedValue = interaction.options.getFocused();
+		if (!focusedValue || stringIsAValidUrl(focusedValue)) {
+			return interaction.respond([]);
+		}
 
-        if (!focusedValue) {
-            return interaction.respond([]);
-        }
+		try {
+			const results = await searchTitle(focusedValue, 25);
+			const choices = results.items.map((video) => ({ name: video.title, value: video.title }));
 
-        const r = await yts(focusedValue);
-        const choices = r.videos
-            .slice(0, 25)
-            .map(v => ({ name: v.title, value: v.title }));
+			await interaction.respond(choices);
+		}
+		catch {
+			await interaction.respond([]);
+		}
+	},
+	async execute(interaction) {
+		const guildId = interaction.guild.id;
+		const player = await useMainPlayer();
+		const query = interaction.options.getString('query');
+		const noThumbnail = 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRpJXYZGXA0Pvs9MZAjdAQSy8t91Ut8Nr6QBqbkmAMFlw&s=10';
+		const memberVoiceChannel = interaction.member.voice.channel;
 
-		await interaction.respond(choices);
-    },
-    async execute(interaction) {
-        const musicToPlay = interaction.options.getString('query');
-        const player = useMainPlayer();
-        let queue = player.nodes.get(interaction.guild);
-        activeSessions.set(interaction.guild.id, true);
+		const skip = new ButtonBuilder()
+			.setLabel('Skip')
+			.setEmoji('⏩')
+			.setCustomId('skip')
+			.setStyle(ButtonStyle.Secondary);
 
-        if (interaction.member.voice.channel == null) {
-            const embed = EmbedBuilder.from(template)
-                .setTitle('You are not connected to a voice channel')
-                .setDescription('Please join a voice channel before using this command.');
-            
-            return interaction.reply({
-                embeds: [embed]
-            });
-        }
+		const pauseAndResume = new ButtonBuilder()
+			.setLabel('Pause / Resume')
+			.setEmoji('⏯️')
+			.setCustomId('pauseAndResume')
+			.setStyle(ButtonStyle.Secondary);
 
-        if (!queue) {
-            queue = await player.nodes.create(interaction.guild)
-        }
+		const shuffle = new ButtonBuilder()
+			.setLabel('Shuffle')
+			.setEmoji('🔀')
+			.setCustomId('shuffle')
+			.setStyle(ButtonStyle.Secondary);
 
-        if (getVoiceConnection(interaction.guild.id)) {
-            const embed = EmbedBuilder.from(template)
-                .setTitle('Already in use')
-                .setDescription('This bot is currently being used in another voice channel. Please wait until it becomes available')
+		const stop = new ButtonBuilder()
+			.setLabel('Stop')
+			.setEmoji('⏹️')
+			.setCustomId('stop')
+			.setStyle(ButtonStyle.Danger);
 
-            return interaction.reply({
-                embeds: [embed]
-            });
-        }
+		const row = new ActionRowBuilder()
+			.addComponents(skip, pauseAndResume, shuffle, stop);
 
-        const skip = new ButtonBuilder()
-            .setCustomId('skip')
-            .setLabel('Skip')
-            .setEmoji('⏩')
-            .setStyle(ButtonStyle.Primary)
-            .setDisabled(false);
+		if (!memberVoiceChannel) {
+			const reply = EmbedBuilder.from(newEmbed)
+				.setTitle('Not in a voice channel')
+				.setDescription('Join a voice channel first, then I can play some music for you.');
 
-        const pause = new ButtonBuilder()
-            .setCustomId('paume')
-            .setLabel('Pause / Resume')
-            .setEmoji('⏯️')
-            .setStyle(ButtonStyle.Primary)
-            .setDisabled(false);
+			return interaction.reply({
+				embeds: [reply],
+				flags: [MessageFlags.Ephemeral],
+			});
+		}
 
-        const stop = new ButtonBuilder()
-            .setCustomId('stop')
-            .setLabel('Stop')
-            .setEmoji('⏹️')
-            .setStyle(ButtonStyle.Danger)
-            .setDisabled(false);
+		if (interaction.guild.members.me.voice.channel && interaction.guild.members.me.voice.channel !== memberVoiceChannel) {
+			const reply = EmbedBuilder.from(newEmbed)
+				.setTitle('I’m already busy')
+				.setDescription(`I’m already playing in ${interaction.guild.members.me.voice.channel}. Ask someone there to free me up, or try again later.`);
 
-        const shuffle = new ButtonBuilder()
-            .setCustomId('shuffle')
-            .setLabel('Shuffle')
-            .setEmoji('🔀')
-            .setStyle(ButtonStyle.Primary)
-            .setDisabled(false);
+			return interaction.reply({
+				embeds: [reply],
+				flags: [MessageFlags.Ephemeral],
+			});
+		}
 
-        const row = new ActionRowBuilder().addComponents(skip, pause, shuffle, stop);
+		await interaction.deferReply();
 
-        await interaction.deferReply();
+		if (!activeSession.get(guildId)) {
+			activeSession.createSession(guildId);
+		}
 
-        let videoURL = null;
-        let videoData = null;
-        if (stringIsAValidUrl(musicToPlay)) {
-            videoURL = musicToPlay;
+		if (stringIsAValidUrl(query)) {
+			const reply = EmbedBuilder.from(newEmbed);
+			const playlist = await recognizeURL(query);
 
-            const url = new URL(videoURL);
-            let videoId = null;
+			switch (playlist.type) {
+			case 'youtube': {
+				await player.play(memberVoiceChannel, playlist.url);
+				reply.setTitle('Track added to the queue')
+					.setDescription('The link has been queued, but I could not fetch its details.');
 
-            if (url.hostname.includes("youtube.com")) {
-                videoId = url.searchParams.get("v");
-            }
-            else if (url.hostname === "youtu.be") {
-                videoId = url.pathname.split("/")[1];
-            }
-            if (videoId) {
-                videoData = await yts({ videoId });
-                videoURL = `https://www.youtube.com/watch?v=${videoId}`;
-            }
-            else if (url.hostname.includes("spotify.com")) {
-                videoData = null;
-                videoURL = musicToPlay;
-            }
-            else {
-                const embed = EmbedBuilder.from(template)
-                .setTitle('Unsupported URL')
-                .setDescription('Only YouTube and Spotify URLs are supported for now. You can also type a song name to search instead')
+				if (playlist.data) {
+					const thumbnail = playlist.data.thumbnail.thumbnails[0].url ?? noThumbnail;
+					reply.setDescription(`**${playlist.data.title}** is now in the queue.`)
+						.setThumbnail(thumbnail);
+				}
 
-                return interaction.editReply({
-                    embeds: [embed]
-                });
-            }
-        }
-        else {
-            videoData = await searchYoutubeVideo(musicToPlay);
-            videoURL = videoData?.url;
-        }
+				activeSession.set(guildId, 'playing');
 
-        let spotifyData;
-        if (videoURL != null) {
-            const url = new URL(videoURL);
-            if (url.host.includes("spotify.com")) {
-                if (url.pathname.includes("/track/")) {
-                    try {
-                        spotifyData = await getPreview(videoURL);
-                    } catch (err) {
-                        const embed = EmbedBuilder.from(template)
-                            .setTitle('No results found')
-                            .setDescription('This Spotify link couldn’t be processed. Try another URL or use a search query');
-                        return interaction.editReply({
-                            embeds: [embed]
-                        });
-                    }
-                    if (!spotifyData?.artist || !spotifyData?.track) {
-                        const embed = EmbedBuilder.from(template) 
-                            .setTitle('Invalid Spotify track')
-                            .setDescription('Unable to retrieve the track information from this Spotify URL');
-                        
-                        return interaction.editReply({
-                            embeds: [embed]
-                        });
-                    }
-                    videoData = await searchYoutubeVideo(`${spotifyData.artist} - ${spotifyData.track}`);
-                    videoURL = videoData.url;
-                }
-                else if (url.pathname.includes("playlist")) {
-                    let playlist;
-                    shuffle.setDisabled(true);
+				return interaction.editReply({
+					embeds: [reply],
+					components: [row],
+				});
+			}
+			case 'deezer-track': {
+				await player.play(memberVoiceChannel, playlist.url);
+				activeSession.set(guildId, 'playing');
 
-                    try {
-                        playlist = await getDetails(url);
-                    } catch (error) {
-                        const embed = EmbedBuilder.from(template)
-                            .setTitle('Invalid Spotify playlist')
-                            .setDescription('This Spotify link couldn’t be processed. Try another URL or use a search query.');
+				reply.setTitle('Track added to the queue')
+					.setDescription(`**${playlist.data[0]} - ${playlist.data[1]}** is now in queue`)
+					.setThumbnail(playlist.data[2]);
 
-                        return interaction.editReply({ embeds: [embed] });
-                    }
+				return interaction.editReply({
+					embeds: [reply],
+					components: [row],
+				});
+			}
+			case 'deezer-playlist': {
+				await player.play(memberVoiceChannel, playlist.url);
+				activeSession.set(guildId, 'playing');
 
-                    const tracks = playlist.tracks;
-                    let tracksLength = tracks.length;
-                    
-                    if (!tracks || tracks.length === 0) {
-                        const embed = EmbedBuilder.from(template)
-                            .setTitle('Empty playlist')
-                            .setDescription('No tracks were found in this playlist.');
+				reply.setTitle('Playlist added to the queue')
+					.setDescription(`All the tracks of **${playlist.data[0]}** are now in queue`)
+					.setThumbnail(playlist.data[1]);
 
-                        return interaction.editReply({ embeds: [embed] });
-                    }
+				return interaction.editReply({
+					embeds: [reply],
+					components: [row],
+				});
+			}
+			case 'deezer-album': {
+				await player.play(memberVoiceChannel, playlist.url);
+				activeSession.set(guildId, 'playing');
 
-                    const embed = EmbedBuilder.from(template)
-                        .setTitle('Adding Playlist...')
-                        .setDescription(`Please wait while **${tracksLength} tracks** are being added to the queue. It may take some time due to YouTube limitations.`)
-                    
-                    if (playlist?.preview?.image) {
-                        embed.setThumbnail(playlist.preview.image);
-                    }
+				reply.setTitle('Album added to the queue')
+					.setDescription(`All the tracks of **${playlist.data[0]} - ${playlist.data[1]}** are now in queue`)
+					.setThumbnail(playlist.data[2]);
 
-                    if (tracksLength == 100) {
-                        embed.setAuthor({ name: "Due to Spotify's limitations, only the first 100 tracks from this playlist can be added." });
-                    }
+				return interaction.editReply({
+					embeds: [reply],
+					components: [row],
+				});
+			}
+			case 'spotify-playlist': {
+				const titles = extractPlaylistTitles(playlist.tracks);
+				const thumbnail = playlist.data[1] ?? noThumbnail;
+				reply.setTitle('Adding the playlist to the queue…')
+					.setDescription('Every track is fetched one by one, so this can take a little while, due to API limitations.')
+					.setThumbnail(thumbnail);
 
-                    interaction.editReply({
-                        embeds: [embed],
-                        components: [row]
-                    });
+				await interaction.editReply({
+					embeds: [reply],
+					components: [row],
+				});
 
-                    for (const track of tracks) {
-                        if (!activeSessions.get(interaction.guild.id)) {
-                            embed.setTitle('Playlist stopped')
-                                .setDescription('The current playlist has been **stopped** and all pending tracks will no longer be added to the queue');
-                            
-                            return interaction.editReply({
-                                embeds: [embed]
-                            });
-                        }
+				activeSession.set(guildId, 'playing');
+				for (const title of titles) {
+					let url_to_play = cache.get(title);
+					if (!url_to_play) {
+						url_to_play = await bridgeToYoutube(title);
+					}
 
-                        let wait = true;
-                        const trackMetadata = `${track.artist} - ${track.name}`
-                        if (cache.has(trackMetadata)) {
-                            videoURL = cache.get(trackMetadata);
-                            wait = false;
-                        } else {
-                            videoData = await searchYoutubeVideo(trackMetadata);
-                            videoURL = videoData?.url;
-                            if (videoURL) {
-                                cache.set(trackMetadata, videoURL);
-                            }
-                        }
+					// Spaghetti code, do not do this at home
+					// If the playback got stopped while we're adding the tracks (the session
+					// goes back to "inactive" as soon as the queue is deleted), stop queuing tracks
+					const state = activeSession.getState(guildId);
+					if (!state || state === 'inactive') {
+						reply.setTitle('Queueing cancelled')
+							.setDescription('Playback was stopped while I was adding tracks, so I stopped there.');
 
-                        if (videoURL && activeSessions.get(interaction.guild.id)) {
-                            await player.play(interaction.member.voice.channel, videoURL, {
-                                nodeOptions: {
-                                metadata: {
-                                    channel: interaction.channel
-                                    },
-                                },
-                            });
-                        } else {
-                            tracksLength -= 1;
-                        }
-                        if (wait) await new Promise(r => setTimeout(r, 2500));
-                    }
+						return interaction.editReply({
+							embeds: [reply],
+							components: [row],
+						});
+					}
 
-                    embed.setTitle('Playlist Queued')
-                        .setDescription(
-                            `Successfully added **${tracks.length} ${tracks.length === 1 ? 'track' : 'tracks'}** to the queue.`
-                        );
+					try {
+						await player.play(memberVoiceChannel, url_to_play);
+					}
+					catch {
+						console.log(`Couldn't add "${title}" to the queue`);
+					}
+				}
+				reply.setTitle('Playlist queued')
+					.setDescription(`All the tracks of **${playlist.data[0]}** are now in the queue.`);
 
-                    shuffle.setDisabled(false);
+				return interaction.editReply({
+					embeds: [reply],
+					components: [row],
+				});
+			}
+			case 'spotify-track': {
+				const title = playlist.track[0];
+				const url_to_play = await bridgeToYoutube(title);
+				const thumbnail = playlist.track[1] ?? noThumbnail;
 
-                    return interaction.editReply({ 
-                        embeds: [embed],
-                        components: [row]
-                    });
-                }
-            }
-        }
+				if (!url_to_play) {
+					reply.setTitle('Track not found on YouTube')
+						.setDescription('I could not find this track on YouTube (due to YouTube search limitations), try pasting a YouTube link instead.')
+						.setThumbnail(playlist.track[1]);
 
-        if (!videoURL) {
-            const embed = EmbedBuilder.from(template)
-                .setTitle('No results found')
-                .setDescription('We couldn’t find a playable result for your request. Try using a different link or refine your search query.');
-            return interaction.editReply({
-                embeds: [embed]
-            });
-        }
+					return interaction.editReply({
+						embeds: [reply],
+					});
+				}
 
-        const embed = EmbedBuilder.from(template)
-        try {
-            if (!queue.isEmpty() || queue.isPlaying()) {
-                embed.setTitle('Added to the queue')
-                    .setDescription(`Added **${videoData.title ?? "Bad Title"}** to the queue`);
+				await player.play(memberVoiceChannel, url_to_play);
+				activeSession.set(guildId, 'playing');
 
-                if (spotifyData?.track && spotifyData?.artist) {
-                    embed.setDescription(`Sucessfully added **${spotifyData.track}** by **${spotifyData.artist}** to the queue`)
-                        .setThumbnail(spotifyData?.image);
-                }
-            }
-            else {
-                embed.setTitle('Playback Started')
-                    .setDescription(`Currently listening to **${videoData?.title ?? videoURL}**`)
+				reply.setTitle('Track added to the queue')
+					.setDescription(`**${title}** is now in the queue.`)
+					.setThumbnail(thumbnail);
 
-                if (spotifyData?.track && spotifyData?.artist) {
-                    embed.setDescription(`Currently listening to **${spotifyData.track}** by **${spotifyData.artist}**`)
-                        .setThumbnail(spotifyData?.image);
-                }
-            }
+				return interaction.editReply({
+					embeds: [reply],
+					components: [row],
+				});
+			}
+			case 'unsupported':
+			default: {
+				reply.setTitle('Unsupported link')
+					.setDescription('I can only play YouTube and Spotify links for now.');
 
-            const nowPlaying = await player.play(interaction.member.voice.channel, videoURL, {
-                    nodeOptions: {
-                        metadata: {
-                            channel: interaction.channel
-                        },
-                    },
-                });
-        }
-        catch (error) {
-            const embed = EmbedBuilder.from(template)
-                .setTitle('An error has occurred')
-                .setDescription('Unable to start playback');
-            console.error(error);
-            return interaction.editReply({
-                embeds: [embed]
-            });
-        }
-        
-        return interaction.editReply({
-            embeds: [embed],
-            components: [row]
-        });
-    }
+				return interaction.editReply({
+					embeds: [reply],
+				});
+			}
+			}
+		}
+		let results;
+		try {
+			results = await searchTitle(query, 25);
+		}
+		catch (error) {
+			console.error(error);
+			const reply = EmbedBuilder.from(newEmbed)
+				.setTitle('Search failed')
+				.setDescription('YouTube didn’t answer my search, please try again in a few seconds.');
+
+			return interaction.editReply({
+				embeds: [reply],
+			});
+		}
+
+		const video = results.items.find((item) => item.title === query) ?? results.items[0];
+
+		if (!video) {
+			const reply = EmbedBuilder.from(newEmbed)
+				.setTitle('No results')
+				.setDescription(`I could not find **${query}** on YouTube, try a shorter or more precise search.`);
+
+			return interaction.editReply({
+				embeds: [reply],
+			});
+		}
+
+		try {
+			const thumbnail = video.thumbnail.thumbnails[0].url ?? noThumbnail;
+			const reply = EmbedBuilder.from(newEmbed)
+				.setTitle('Track added to the queue')
+				.setDescription(`**${video.title}** is now in the queue.`)
+				.setThumbnail(thumbnail);
+
+			await player.play(memberVoiceChannel, 'https://youtu.be/' + video.id);
+			activeSession.set(guildId, 'playing');
+
+			return interaction.editReply({
+				embeds: [reply],
+				components: [row],
+			});
+		}
+		catch (err) {
+			const reply = EmbedBuilder.from(newEmbed)
+				.setTitle('Could not queue the track')
+				.setDescription(`Something went wrong while queueing this track. Try again, or send the maintainer this error: \n\`\`\`${err}\`\`\``);
+
+			return interaction.editReply({
+				embeds: [reply],
+			});
+		}
+	},
+};
+
+function extractPlaylistTitles(tracks) {
+	return tracks.map((track) => track[0]);
 }

@@ -1,28 +1,16 @@
-const { useMainPlayer } = require('discord-player');
-const { Events, Client, ActivityType } = require('discord.js');
-const { SoundCloudExtractor } = require('@discord-player/extractor');
-const { YoutubeExtractor } = require('discord-player-youtubei');
-
+const { Events, ActivityType } = require('discord.js');
 
 module.exports = {
 	name: Events.ClientReady,
 	once: true,
 	/**
-	 * @param { Client } client 
+	 * @param { import('discord.js').Client } client
 	 */
 	async execute(client) {
-		client.user.setPresence({
-			activities: [{
-				name: "Playing some piano",
-				type: ActivityType.Playing
-			}],
-			status: 'idle'
+		client.user.setStatus('dnd');
+		client.user.setActivity('Joue à chercher le snap d\'Alexiayaya', {
+			type: ActivityType.Playing,
 		});
-
-		const player = useMainPlayer();
-		await player.extractors.register(YoutubeExtractor);
-		await player.extractors.register(SoundCloudExtractor)
-
-		console.log(`Ready! Logged in as ${client.user.tag}`);
+		console.log(`Logged in as ${client.user.tag}`);
 	},
 };

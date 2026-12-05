@@ -1,47 +1,51 @@
-const { Events, MessageFlags } = require('discord.js');
+const { Events, MessageFlags, EmbedBuilder } = require('discord.js');
+const { newEmbed } = require('../../utils/embed');
 
 module.exports = {
-    name: Events.InteractionCreate,
-    async execute(interaction) {
-        if (interaction.isChatInputCommand()) {
-            const command = interaction.client.commands.get(interaction.commandName);
+	name: Events.InteractionCreate,
+	async execute(interaction) {
+		const command = interaction.client.commands.get(interaction.commandName);
 
-            if (!command) {
-                console.error(`No command matching ${interaction.commandName} was found.`);
-                return;
-            }
+		if (interaction.isButton()) {
+			return;
+		}
 
-            try {
-                await command.execute(interaction);
-            } catch (error) {
-                console.error(error);
+		if (interaction.isChatInputCommand()) {
+			try {
+				await command.execute(interaction);
+			}
+			catch (error) {
+				const errEmbed = EmbedBuilder.from(newEmbed)
+					.setTitle('An error occured')
+					.setDescription(`There was an error while executing this command! Please contact the bot maintainer with this error code (or figure it yourself) : \n\`\`\`${error}\`\`\``);
 
-                if (interaction.replied || interaction.deferred) {
-                    await interaction.followUp({
-                        content: 'There was an error while executing this command!',
-                        flags: MessageFlags.Ephemeral,
-                    });
-                } else {
-                    await interaction.reply({
-                        content: 'There was an error while executing this command!',
-                        flags: MessageFlags.Ephemeral,
-                    });
-                }
-            }
+				console.error(error);
+				if (interaction.replied || interaction.deferred) {
+					await interaction.followUp({
+						embeds: [errEmbed],
+						flags: [MessageFlags.Ephemeral],
+					});
+				}
+				else {
+					await interaction.reply({
+						embeds: [errEmbed],
+						flags: [MessageFlags.Ephemeral],
+					});
+				}
+			}
+		}
+		else if (interaction.isAutocomplete()) {
+			try {
+				await command.autocomplete(interaction);
+			}
+			catch (error) {
+				console.error(error);
+			}
+		}
 
-            return;
-        }
-
-        if (interaction.isAutocomplete()) {
-            const command = interaction.client.commands.get(interaction.commandName);
-
-            if (!command) return;
-
-            try {
-                await command.autocomplete(interaction);
-            } catch (error) {
-                console.error(error);
-            }
-        }
-    },
+		if (!command) {
+			console.error(`No command matching ${interaction.commandName} was found.`);
+			return;
+		}
+	},
 };

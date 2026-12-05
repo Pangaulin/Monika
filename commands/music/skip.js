@@ -1,38 +1,79 @@
-const { useQueue } = require("discord-player");
-const { SlashCommandBuilder, CommandInteraction, EmbedBuilder } = require("discord.js");
-const { template } = require("../../utils/embed");
+const { SlashCommandBuilder, EmbedBuilder, MessageFlags } = require('discord.js');
+const { activeSession } = require('../../utils/cache/session');
+const { newEmbed } = require('../../utils/embed');
+const { useQueue } = require('discord-player');
 
 module.exports = {
-    data: new SlashCommandBuilder()
-        .setName('skip')
-        .setDescription('Let you go to the next track'),
-    /**
-     * @param { CommandInteraction } interaction
-     */
-    async execute(interaction) {
-        const queue = useQueue(interaction.guild);
+	data: new SlashCommandBuilder()
+		.setName('skip')
+		.setDescription('Skip the current track')
+		.setDMPermission(false),
+	/**
+	 * @param { import('discord.js').CommandInteraction } interaction
+	 */
+	execute(interaction) {
+		const guildId = interaction.guild.id;
+		const memberVoiceChannel = interaction.member.voice.channel;
 
-        const embed = EmbedBuilder.from(template)
-            .setTitle('Skipping the track')
-            .setDescription('The current track has been skipped successfully');
+		if (!memberVoiceChannel) {
+			const reply = EmbedBuilder.from(newEmbed)
+				.setTitle('Not in a voice channel')
+				.setDescription('Join a voice channel first, then try again.');
 
-        if (!queue || !queue.isPlaying()) {
-            embed.setTitle('Unable to Fetch Queue')
-                .setDescription('No tracks are currently available to skip.');
+			return interaction.reply({
+				embeds: [reply],
+				flags: [MessageFlags.Ephemeral],
+			});
+		}
 
-            return interaction.reply({
-                embeds: [embed]
-            });
-        }
+		if (!activeSession.get(guildId) || activeSession.getState(guildId) === 'inactive') {
+			const reply = EmbedBuilder.from(newEmbed)
+				.setTitle('Nothing to skip')
+				.setDescription('Nothing is playing right now.');
 
-        if (queue.getSize() == 0) {
-            embed.setDescription('The queue is empty. No more tracks to play');
-        } 
-        
-        await queue.node.skip();
-        
-        return interaction.reply({
-            embeds: [embed]
-        });
-    }
-}
+			return interaction.reply({
+				embeds: [reply],
+				flags: [MessageFlags.Ephemeral],
+			});
+		}
+
+		if (memberVoiceChannel !== interaction.guild.members.me.voice.channel) {
+			const reply = EmbedBuilder.from(newEmbed)
+				.setTitle('Not my voice channel')
+				.setDescription('Only someone listening from my voice channel can skip a track.');
+
+			return interaction.reply({
+				embeds: [reply],
+				flags: [MessageFlags.Ephemeral],
+			});
+		}
+
+		const queue = useQueue(guildId);
+
+		if (!queue) {
+			const reply = EmbedBuilder.from(newEmbed)
+				.setTitle('Playback already stopped')
+				.setDescription('There is no queue anymore, use `/play` to start some music.');
+
+			return interaction.reply({
+				embeds: [reply],
+				flags: [MessageFlags.Ephemeral],
+			});
+		}
+
+		const reply = EmbedBuilder.from(newEmbed)
+			.setTitle('Track skipped')
+			.setDescription('Moving on to the next track.');
+
+		if (queue.getSize() === 0) {
+			reply.setDescription('The queue is empty, so playback has stopped.');
+		}
+
+		queue.node.skip();
+
+		return interaction.reply({
+			embeds: [reply],
+			flags: [MessageFlags.Ephemeral],
+		});
+	},
+};

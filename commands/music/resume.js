@@ -1,45 +1,86 @@
-const { useMainPlayer } = require("discord-player");
-const { SlashCommandBuilder, CommandInteraction, EmbedBuilder } = require("discord.js");
-const { template } = require("../../utils/embed");
+const { useTimeline } = require('discord-player');
+const { EmbedBuilder, SlashCommandBuilder, MessageFlags } = require('discord.js');
+const { activeSession } = require('../../utils/cache/session');
+const { newEmbed } = require('../../utils/embed');
 
 module.exports = {
-    data: new SlashCommandBuilder()
-        .setName('resume')
-        .setDescription('Resume the current track'),
-        /**
-         * @param { CommandInteraction } interaction
-         */
-    async execute(interaction) {
-        const player = useMainPlayer();
-        const queue = player?.nodes.get(interaction.guild);
+	data: new SlashCommandBuilder()
+		.setName('resume')
+		.setDescription('Resume the current track')
+		.setDMPermission(false),
+	/**
+	 * @param { import('discord.js').CommandInteraction } interaction
+	 */
+	execute(interaction) {
+		const guildId = interaction.guild.id;
+		const memberVoiceChannel = interaction.member.voice.channel;
+		const timeline = useTimeline({ node: guildId });
 
-        if (!queue?.isPlaying()) {
-            const embed = EmbedBuilder.from(template)
-                .setTitle('Unable to resume')
-                .setDescription('There is no active music player for this server');
+		if (!memberVoiceChannel) {
+			const reply = EmbedBuilder.from(newEmbed)
+				.setTitle('Not in a voice channel')
+				.setDescription('Join a voice channel first, then try again.');
 
-            return interaction.reply({
-                embeds: [embed]
-            });
-        }
+			return interaction.reply({
+				embeds: [reply],
+				flags: [MessageFlags.Ephemeral],
+			});
+		}
 
-        if (queue.node.isPlaying()) {
-            const embed = EmbedBuilder.from(template)
-                .setTitle('Nothing to resume')
-                .setDescription('The current track is already in a playing state')
+		if (!activeSession.get(guildId) || activeSession.getState(guildId) === 'inactive') {
+			const reply = EmbedBuilder.from(newEmbed)
+				.setTitle('Nothing to resume')
+				.setDescription('There is no paused playback to resume.');
 
-            return interaction.reply({
-                embeds: [embed]
-            });
-        } else {
-            await queue.node.resume();
-            const embed = EmbedBuilder.from(template)
-                .setTitle("Playback resumed")
-                .setDescription("The track has been resumed successfully.")
+			return interaction.reply({
+				embeds: [reply],
+				flags: [MessageFlags.Ephemeral],
+			});
+		}
 
-            return interaction.reply({
-                embeds: [embed]
-            });
-        }        
-    }
-}
+		if (interaction.member.voice.channel !== interaction.guild.members.me.voice.channel) {
+			const reply = EmbedBuilder.from(newEmbed)
+				.setTitle('Not my voice channel')
+				.setDescription('Only someone listening from my voice channel can resume the playback.');
+
+			return interaction.reply({
+				embeds: [reply],
+				flags: [MessageFlags.Ephemeral],
+			});
+		}
+
+		if (activeSession.getState(guildId) === 'playing') {
+			const reply = EmbedBuilder.from(newEmbed)
+				.setTitle('Nothing to resume')
+				.setDescription('A track is already playing, use `/pause` if you want to stop it.');
+
+			return interaction.reply({
+				embeds: [reply],
+				flags: [MessageFlags.Ephemeral],
+			});
+		}
+
+		if (!timeline) {
+			const reply = EmbedBuilder.from(newEmbed)
+				.setTitle('Playback already stopped')
+				.setDescription('There is no player running anymore, use `/play` to start some music.');
+
+			return interaction.reply({
+				embeds: [reply],
+				flags: [MessageFlags.Ephemeral],
+			});
+		}
+
+		timeline.resume();
+		activeSession.set(guildId, 'playing');
+
+		const reply = EmbedBuilder.from(newEmbed)
+			.setTitle('Playback resumed')
+			.setDescription('The music is playing again, enjoy!');
+
+		return interaction.reply({
+			embeds: [reply],
+			flags: [MessageFlags.Ephemeral],
+		});
+	},
+};

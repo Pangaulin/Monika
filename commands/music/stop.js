@@ -1,38 +1,87 @@
-const { useMainPlayer } = require("discord-player");
-const { SlashCommandBuilder, EmbedBuilder, CommandInteraction } = require("discord.js");
-const { template } = require("../../utils/embed");
-const activeSessions = require('../../utils/activesessions');
+const { useQueue } = require('discord-player');
+const { SlashCommandBuilder, EmbedBuilder, MessageFlags } = require('discord.js');
+const { activeSession } = require('../../utils/cache/session');
+const { newEmbed } = require('../../utils/embed');
 
 module.exports = {
-    data: new SlashCommandBuilder()
-        .setName('stop')
-        .setDescription('Stops the current music and clears the queue'),
-    /**
-     * @param { CommandInteraction } interaction
-     */
-    async execute(interaction) {
-        const player = useMainPlayer()
-        const queue = player?.nodes.get(interaction.guild);
+	data: new SlashCommandBuilder()
+		.setName('stop')
+		.setDescription('Stop the player and clear the current queue')
+		.setDMPermission(false),
+	/**
+	 * @param { import('discord.js').CommandInteraction } interaction
+	 */
+	async execute(interaction) {
+		const guildId = interaction.guild.id;
+		const queue = useQueue(guildId);
+		const memberVoiceChannel = interaction.member.voice.channel;
 
-        if (!queue || queue?.node?.isIdle()) {
-            const embed = EmbedBuilder.from(template)
-                .setTitle('Nothing is playing')
-                .setDescription('The player is idle right now, there are no songs in the queue and nothing is currently playing');
+		if (!memberVoiceChannel) {
+			const reply = EmbedBuilder.from(newEmbed)
+				.setTitle('Not in a voice channel')
+				.setDescription('Join a voice channel first, then try again.');
 
-            return interaction.reply({
-                embeds: [embed]
-            });
-        }
+			return interaction.reply({
+				embeds: [reply],
+				flags: [MessageFlags.Ephemeral],
+			});
+		}
 
-        activeSessions.set(interaction.guild.id, false);
-        await queue.clear();
-        await queue.node.stop();
-        const embed = EmbedBuilder.from(template)
-            .setTitle('Playback stopped')
-            .setDescription('The music player has been stopped and the queue has been cleared. You can start a new session anytime by playing a track.');
+		if (!activeSession.get(guildId) || activeSession.getState(guildId) === 'inactive') {
+			const reply = EmbedBuilder.from(newEmbed)
+				.setTitle('Nothing to stop')
+				.setDescription('Nothing is playing right now.');
 
-        return interaction.reply({
-            embeds: [embed]
-        });
-    }
-}
+			return interaction.reply({
+				embeds: [reply],
+				flags: [MessageFlags.Ephemeral],
+			});
+		}
+
+		if (interaction.member.voice.channel !== interaction.guild.members.me.voice.channel) {
+			const reply = EmbedBuilder.from(newEmbed)
+				.setTitle('Not my voice channel')
+				.setDescription('Only someone listening from my voice channel can stop the player.');
+
+			return interaction.reply({
+				embeds: [reply],
+				flags: [MessageFlags.Ephemeral],
+			});
+		}
+
+		if (!queue) {
+			const reply = EmbedBuilder.from(newEmbed)
+				.setTitle('Playback already stopped')
+				.setDescription('The queue is already gone, so there is nothing to stop.');
+
+			return interaction.reply({
+				embeds: [reply],
+				flags: [MessageFlags.Ephemeral],
+			});
+		}
+
+		try {
+			activeSession.set(guildId, 'inactive');
+			queue.delete();
+
+			const reply = EmbedBuilder.from(newEmbed)
+				.setTitle('Player stopped')
+				.setDescription('Playback stopped and the queue has been cleared.');
+
+			return interaction.reply({
+				embeds: [reply],
+				flags: [MessageFlags.Ephemeral],
+			});
+		}
+		catch (err) {
+			const reply = EmbedBuilder.from(newEmbed)
+				.setTitle('Could not stop the player')
+				.setDescription(`Something went wrong while stopping the player. Send the maintainer this error: ||\n\`\`\`${err}\`\`\`||`);
+
+			return interaction.reply({
+				embeds: [reply],
+				flags: [MessageFlags.Ephemeral],
+			});
+		}
+	},
+};
