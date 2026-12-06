@@ -46,5 +46,10 @@ Monika is a Discord music bot. This version is a full rewrite of the old bot.
      "deezerARL": "ARL cookie of the Deezer account used for the catalog"
    }
    ```
-
 5. Run `node deploy.js` once to register the commands, then `node index.js` to start the bot.
+
+## TO-DO list
+
+[] Migrate all Spotify bridging to [discord-spotify-player](https://github.com/iTsMaaT/discord-player-spotify). This will make me get rid of Python 
+[] Add `/queue` command to get the current tracks in queue
+[] Add `/volume` command to change the player ovlume
