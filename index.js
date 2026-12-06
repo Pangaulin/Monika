@@ -1,19 +1,25 @@
 const { Client, Collection, GatewayIntentBits } = require('discord.js');
 const { Player } = require('discord-player');
-const { DeezerExtractor, NodeDecryptor } = require('discord-player-deezer');
 const { YoutubeExtractor } = require('discord-player-youtubei');
+const { SpotifyExtractor } = require('discord-player-spotify');
+const { DeezerExtractor, NodeDecryptor } = require('discord-player-deezer');
+const { initDeezerApi } = require('gerdur-core');
 const fs = require('node:fs');
 const process = require('node:process');
 const path = require('node:path');
 const { token, deezerDecryptionKey, deezerARL } = require('./config.json');
 const { activeSession } = require('./utils/cache/session');
-const { initDeezerApi } = require('gerdur-core');
+
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates] });
 const player = new Player(client);
 
 async function loadPlayerExtractors() {
-	await player.extractors.register(YoutubeExtractor, {});
+	await player.extractors.register(SpotifyExtractor);
+	await player.extractors.register(YoutubeExtractor, {
+		bridge: 'yt-music',
+		createQuery: (track) => `${track.title} by ${track.author}`,
+	});
 	await player.extractors.register(DeezerExtractor, {
 		decryptionKey: deezerDecryptionKey,
 		arl: deezerARL,

@@ -1,11 +1,9 @@
 const { SlashCommandBuilder, EmbedBuilder, MessageFlags, ButtonStyle, ActionRowBuilder, ButtonBuilder } = require('discord.js');
 const { useMainPlayer } = require('discord-player');
-const { cache } = require('../../utils/cache/cache.js');
 const { activeSession } = require('../../utils/cache/session.js');
 const { newEmbed } = require('../../utils/embed');
 const { stringIsAValidUrl, recognizeURL } = require('../../utils/helpers/url.js');
-const { bridgeToYoutube } = require('../../utils/services/spotify/spotify.js');
-const { searchTitle } = require('../../utils/services/youtube/youtube_search.js');
+const { searchTitle } = require('../../utils/helpers/youtube_search.js');
 
 module.exports = {
 	data: new SlashCommandBuilder()
@@ -102,7 +100,7 @@ module.exports = {
 		if (stringIsAValidUrl(query)) {
 			const reply = EmbedBuilder.from(newEmbed);
 			const playlist = await recognizeURL(query);
-
+			console.log(playlist);
 			switch (playlist.type) {
 			case 'youtube': {
 				await player.play(memberVoiceChannel, playlist.url);
@@ -122,13 +120,13 @@ module.exports = {
 					components: [row],
 				});
 			}
-			case 'deezer-track': {
+			case 'deezer-song': {
 				await player.play(memberVoiceChannel, playlist.url);
 				activeSession.set(guildId, 'playing');
 
 				reply.setTitle('Track added to the queue')
-					.setDescription(`**${playlist.data[0]} - ${playlist.data[1]}** is now in queue`)
-					.setThumbnail(playlist.data[2]);
+					.setDescription(`**${playlist.data.author} - ${playlist.data.title}** is now in queue`)
+					.setThumbnail(playlist.data.thumbnail ?? noThumbnail);
 
 				return interaction.editReply({
 					embeds: [reply],
@@ -140,8 +138,8 @@ module.exports = {
 				activeSession.set(guildId, 'playing');
 
 				reply.setTitle('Playlist added to the queue')
-					.setDescription(`All the tracks of **${playlist.data[0]}** are now in queue`)
-					.setThumbnail(playlist.data[1]);
+					.setDescription(`All the tracks of **${playlist.data.title}** are now in queue`)
+					.setThumbnail(playlist.data.thumbnail ?? noThumbnail);
 
 				return interaction.editReply({
 					embeds: [reply],
@@ -153,8 +151,21 @@ module.exports = {
 				activeSession.set(guildId, 'playing');
 
 				reply.setTitle('Album added to the queue')
-					.setDescription(`All the tracks of **${playlist.data[0]} - ${playlist.data[1]}** are now in queue`)
-					.setThumbnail(playlist.data[2]);
+					.setDescription(`All the tracks of **${playlist.data.author} - ${playlist.data.title}** are now in queue`)
+					.setThumbnail(playlist.data.thumbnail ?? noThumbnail);
+
+				return interaction.editReply({
+					embeds: [reply],
+					components: [row],
+				});
+			}
+			case 'spotify-song': {
+				await player.play(memberVoiceChannel, playlist.url);
+				activeSession.set(guildId, 'playing');
+
+				reply.setTitle('Track added to the queue')
+					.setDescription(`**${playlist.data.author} - ${playlist.data.title}** is now in the queue.`)
+					.setThumbnail(playlist.data?.thumbnail ?? noThumbnail);
 
 				return interaction.editReply({
 					embeds: [reply],
@@ -162,84 +173,36 @@ module.exports = {
 				});
 			}
 			case 'spotify-playlist': {
-				const titles = extractPlaylistTitles(playlist.tracks);
-				const thumbnail = playlist.data[1] ?? noThumbnail;
-				reply.setTitle('Adding the playlist to the queue…')
-					.setDescription('Every track is fetched one by one, so this can take a little while, due to API limitations.')
-					.setThumbnail(thumbnail);
-
-				await interaction.editReply({
-					embeds: [reply],
-					components: [row],
-				});
-
+				await player.play(memberVoiceChannel, playlist.url);
 				activeSession.set(guildId, 'playing');
-				for (const title of titles) {
-					let url_to_play = cache.get(title);
-					if (!url_to_play) {
-						url_to_play = await bridgeToYoutube(title);
-					}
 
-					// Spaghetti code, do not do this at home
-					// If the playback got stopped while we're adding the tracks (the session
-					// goes back to "inactive" as soon as the queue is deleted), stop queuing tracks
-					const state = activeSession.getState(guildId);
-					if (!state || state === 'inactive') {
-						reply.setTitle('Queueing cancelled')
-							.setDescription('Playback was stopped while I was adding tracks, so I stopped there.');
-
-						return interaction.editReply({
-							embeds: [reply],
-							components: [row],
-						});
-					}
-
-					try {
-						await player.play(memberVoiceChannel, url_to_play);
-					}
-					catch {
-						console.log(`Couldn't add "${title}" to the queue`);
-					}
-				}
 				reply.setTitle('Playlist queued')
-					.setDescription(`All the tracks of **${playlist.data[0]}** are now in the queue.`);
+					.setDescription(`**${playlist.data.tracks.length}** ${playlist.data.tracks.length > 1 ? 'tracks' : 'track'} from **${playlist.data.title}** are now in the queue.`)
+					.setThumbnail(playlist.data?.thumbnail ?? noThumbnail);
 
 				return interaction.editReply({
 					embeds: [reply],
 					components: [row],
 				});
 			}
-			case 'spotify-track': {
-				const title = playlist.track[0];
-				const url_to_play = await bridgeToYoutube(title);
-				const thumbnail = playlist.track[1] ?? noThumbnail;
-
-				if (!url_to_play) {
-					reply.setTitle('Track not found on YouTube')
-						.setDescription('I could not find this track on YouTube (due to YouTube search limitations), try pasting a YouTube link instead.')
-						.setThumbnail(playlist.track[1]);
-
-					return interaction.editReply({
-						embeds: [reply],
-					});
-				}
-
-				await player.play(memberVoiceChannel, url_to_play);
+			case 'spotify-album': {
+				await player.play(memberVoiceChannel, playlist.url);
 				activeSession.set(guildId, 'playing');
 
-				reply.setTitle('Track added to the queue')
-					.setDescription(`**${title}** is now in the queue.`)
-					.setThumbnail(thumbnail);
+				reply.setTitle('Album added to the queue')
+					.setDescription(`All the tracks of **${playlist.data.author.name} - ${playlist.data.title}** are now in queue`)
+					.setThumbnail(playlist.data.thumbnail ?? noThumbnail);
 
 				return interaction.editReply({
 					embeds: [reply],
 					components: [row],
 				});
 			}
+
 			case 'unsupported':
 			default: {
 				reply.setTitle('Unsupported link')
-					.setDescription('I can only play YouTube and Spotify links for now.');
+					.setDescription('I can only play YouTube, Deezer or Spotify links for now.');
 
 				return interaction.editReply({
 					embeds: [reply],
@@ -247,6 +210,7 @@ module.exports = {
 			}
 			}
 		}
+
 		let results;
 		try {
 			results = await searchTitle(query, 25);
@@ -300,7 +264,3 @@ module.exports = {
 		}
 	},
 };
-
-function extractPlaylistTitles(tracks) {
-	return tracks.map((track) => track[0]);
-}

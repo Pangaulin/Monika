@@ -1,5 +1,5 @@
-const { getPlaylistTracks, getTrack, getPlaylistData } = require('../services/spotify/spotify.js');
-const { getVideoByURL } = require('../services/youtube/youtube_search.js');
+const { useMainPlayer } = require('discord-player');
+const { getVideoByURL } = require('./youtube_search.js');
 const { parseInfo } = require('gerdur-core');
 
 function toAbsoluteUrl(value) {
@@ -23,47 +23,52 @@ async function recognizeURL(url) {
 	let rawUrl = toAbsoluteUrl(url);
 	const urlObj = new URL(rawUrl);
 
-	if (urlObj.hostname.includes('youtu')) {
+	if (urlObj.hostname.includes('youtu') && !urlObj.hostname.includes('music.youtube.com')) {
 		const data = await getVideoByURL(rawUrl);
+		await console.log('data ', data);
 		return { type: 'youtube', url: rawUrl, data: data };
 	}
 	else if (urlObj.hostname.includes('spotify.com')) {
-		if (rawUrl.includes('playlist')) {
-			const playlist_data = await getPlaylistData(rawUrl);
-			const tracks = await getPlaylistTracks(rawUrl);
-			return { type: 'spotify-playlist', data: playlist_data, tracks: tracks };
+		const player = useMainPlayer();
+		const data = await player.search(rawUrl);
+		switch (data.queryType) {
+		case 'spotifySong': {
+			return { type: 'spotify-song', url: rawUrl, data: data.tracks[0] };
 		}
-		else if (rawUrl.includes('track')) {
-			const track = await getTrack(rawUrl);
-			return { type: 'spotify-track', track: track };
+		case 'spotifyAlbum': {
+			return { type: 'spotify-album', url: rawUrl, data: data.playlist };
 		}
-		else {
+		case 'spotifyPlaylist': {
+			return { type: 'spotify-playlist', url: rawUrl, data: data.playlist };
+		}
+		default: {
 			return { type: 'unsupported' };
+		}
 		}
 	}
 	else if (urlObj.hostname.includes('deezer')) {
 		// This converts the shortened link to the final Deezer link to be supported by the metadata library
-		if (urlObj.hostname.includes('link.deezer.com/s/')) {
+		if (urlObj.hostname.includes('link.deezer.com')) {
 			const response = await fetch(rawUrl, {
-				redirect: 'manual',
+				redirect: 'follow',
 			});
 
-			rawUrl = response.headers.get('location');
+			rawUrl = response.url;
 		}
 
 		const data = (await parseInfo(rawUrl)) ?? undefined;
 		switch (data.linktype) {
 		case 'playlist': {
 			const cover = 'https://cdn-images.dzcdn.net/images/cover/' + data.linkinfo.PLAYLIST_PICTURE + '/500x500-000000-80-0-0.jpg';
-			return { type: 'deezer-playlist', url: rawUrl, data: [data.linkinfo.TITLE, cover] };
+			return { type: 'deezer-playlist', url: rawUrl, data: { title: data.linkinfo.TITLE, thumbnail: cover } };
 		}
 		case 'album': {
 			const cover = 'https://cdn-images.dzcdn.net/images/cover/' + data.linkinfo.ALB_PICTURE + '/500x500-000000-80-0-0.jpg';
-			return { type: 'deezer-album', url: rawUrl, data: [data.linkinfo.ART_NAME, data.linkinfo.ALB_TITLE, cover] };
+			return { type: 'deezer-album', url: rawUrl, data: { author: data.linkinfo.ART_NAME, title: data.linkinfo.ALB_TITLE, thumbnail: cover } };
 		}
 		case 'track': {
 			const cover = 'https://cdn-images.dzcdn.net/images/cover/' + data.tracks[0].ALB_PICTURE + '/500x500-000000-80-0-0.jpg';
-			return { type: 'deezer-track', url: rawUrl, data: [data.tracks[0].ART_NAME, data.tracks[0].SNG_TITLE, cover] };
+			return { type: 'deezer-song', url: rawUrl, data: { author: data.tracks[0].ART_NAME, title: data.tracks[0].SNG_TITLE, thumbnail: cover } };
 		}
 		case 'unsupported':
 		default: {
