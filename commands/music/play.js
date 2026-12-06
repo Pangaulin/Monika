@@ -8,11 +8,11 @@ const { searchTitle } = require('../../utils/helpers/youtube_search.js');
 module.exports = {
 	data: new SlashCommandBuilder()
 		.setName('play')
-		.setDescription('Play a music from a streaming service (Youtube / Spotify)')
+		.setDescription('Play a music from a streaming service (Youtube, Deezer, Spotify)')
 		.setDMPermission(false)
 		.addStringOption((option) =>
 			option.setName('query')
-				.setDescription('Youtube / Spotify link or YouTube query')
+				.setDescription('YouTube, Deezer or Spotify link or YouTube query')
 				.setRequired(true)
 				.setAutocomplete(true),
 		),
