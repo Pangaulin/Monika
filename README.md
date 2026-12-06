@@ -25,11 +25,11 @@ Monika is a Discord music bot. This version is a full rewrite of the old bot.
 
 ## Project structure
 
-- `index.js`: entry point. Loads commands and events, registers the YouTube and Deezer extractors, and connects to Discord.
+- `index.js`: entry point. Loads commands and events, registers the YouTube, Spotify and Deezer extractors, and connects to Discord.
 - `deploy.js`: registers slash commands with Discord.
-- `commands/`: one file per command.
+- `commands/`: command files.
 - `events/`: Discord event and button handlers.
-- `utils/`: URL helpers, Spotify and YouTube services, the Python Spotify wrapper, the title-to-video cache, per-server playback state and the embed template.
+- `utils/`: URL helpers and YouTube services, per-server playback state and the embed template.
 
 ## Installation
 
