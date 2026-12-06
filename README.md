@@ -54,4 +54,4 @@ Monika is a Discord music bot. This version is a full rewrite of the old bot.
 - [ ] Fox YouTube metadata.
 - [ ] Add explicit support to YouTube playlists.
 - [ ] Remove session.js, which was used for the legacy Spotify-to-YouTube bridge.
-~~- [x] Migrate all Spotify bridging to [discord-spotify-player](https://github.com/iTsMaaT/discord-player-spotify). This will eliminate the need for Python.~~
+- [x] ~~Migrate all Spotify bridging to [discord-spotify-player](https://github.com/iTsMaaT/discord-player-spotify). This will eliminate the need for Python.~~
