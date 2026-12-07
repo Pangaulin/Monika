@@ -1,6 +1,5 @@
 const { SlashCommandBuilder, EmbedBuilder, MessageFlags, ButtonStyle, ActionRowBuilder, ButtonBuilder } = require('discord.js');
 const { useMainPlayer } = require('discord-player');
-const { activeSession } = require('../../utils/cache/session.js');
 const { newEmbed } = require('../../utils/embed');
 const { stringIsAValidUrl, recognizeURL } = require('../../utils/helpers/url.js');
 const { searchTitle } = require('../../utils/helpers/youtube_search.js');
@@ -36,7 +35,6 @@ module.exports = {
 		}
 	},
 	async execute(interaction) {
-		const guildId = interaction.guild.id;
 		const player = await useMainPlayer();
 		const query = interaction.options.getString('query');
 		const noThumbnail = 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRpJXYZGXA0Pvs9MZAjdAQSy8t91Ut8Nr6QBqbkmAMFlw&s=10';
@@ -92,11 +90,6 @@ module.exports = {
 		}
 
 		await interaction.deferReply();
-
-		if (!activeSession.get(guildId)) {
-			activeSession.createSession(guildId);
-		}
-
 		if (stringIsAValidUrl(query)) {
 			const reply = EmbedBuilder.from(newEmbed);
 			const playlist = await recognizeURL(query);
@@ -113,8 +106,6 @@ module.exports = {
 						.setThumbnail(thumbnail);
 				}
 
-				activeSession.set(guildId, 'playing');
-
 				return interaction.editReply({
 					embeds: [reply],
 					components: [row],
@@ -122,7 +113,6 @@ module.exports = {
 			}
 			case 'deezer-song': {
 				await player.play(memberVoiceChannel, playlist.url);
-				activeSession.set(guildId, 'playing');
 
 				reply.setTitle('Track added to the queue')
 					.setDescription(`**${playlist.data.author} - ${playlist.data.title}** is now in queue`)
@@ -135,7 +125,6 @@ module.exports = {
 			}
 			case 'deezer-playlist': {
 				await player.play(memberVoiceChannel, playlist.url);
-				activeSession.set(guildId, 'playing');
 
 				reply.setTitle('Playlist added to the queue')
 					.setDescription(`All the tracks of **${playlist.data.title}** are now in queue`)
@@ -148,8 +137,6 @@ module.exports = {
 			}
 			case 'deezer-album': {
 				await player.play(memberVoiceChannel, playlist.url);
-				activeSession.set(guildId, 'playing');
-
 				reply.setTitle('Album added to the queue')
 					.setDescription(`All the tracks of **${playlist.data.author} - ${playlist.data.title}** are now in queue`)
 					.setThumbnail(playlist.data.thumbnail ?? noThumbnail);
@@ -161,8 +148,6 @@ module.exports = {
 			}
 			case 'spotify-song': {
 				await player.play(memberVoiceChannel, playlist.url);
-				activeSession.set(guildId, 'playing');
-
 				reply.setTitle('Track added to the queue')
 					.setDescription(`**${playlist.data.author} - ${playlist.data.title}** is now in the queue.`)
 					.setThumbnail(playlist.data?.thumbnail ?? noThumbnail);
@@ -174,8 +159,6 @@ module.exports = {
 			}
 			case 'spotify-playlist': {
 				await player.play(memberVoiceChannel, playlist.url);
-				activeSession.set(guildId, 'playing');
-
 				reply.setTitle('Playlist queued')
 					.setDescription(`**${playlist.data.tracks.length}** ${playlist.data.tracks.length > 1 ? 'tracks' : 'track'} from **${playlist.data.title}** are now in the queue.`)
 					.setThumbnail(playlist.data?.thumbnail ?? noThumbnail);
@@ -187,8 +170,6 @@ module.exports = {
 			}
 			case 'spotify-album': {
 				await player.play(memberVoiceChannel, playlist.url);
-				activeSession.set(guildId, 'playing');
-
 				reply.setTitle('Album added to the queue')
 					.setDescription(`All the tracks of **${playlist.data.author.name} - ${playlist.data.title}** are now in queue`)
 					.setThumbnail(playlist.data.thumbnail ?? noThumbnail);
@@ -246,7 +227,6 @@ module.exports = {
 				.setThumbnail(thumbnail);
 
 			await player.play(memberVoiceChannel, 'https://youtu.be/' + video.id);
-			activeSession.set(guildId, 'playing');
 
 			return interaction.editReply({
 				embeds: [reply],

@@ -1,6 +1,5 @@
 const { useTimeline } = require('discord-player');
 const { EmbedBuilder, SlashCommandBuilder, MessageFlags } = require('discord.js');
-const { activeSession } = require('../../utils/cache/session');
 const { newEmbed } = require('../../utils/embed');
 
 module.exports = {
@@ -27,32 +26,10 @@ module.exports = {
 			});
 		}
 
-		if (!activeSession.get(guildId) || activeSession.getState(guildId) === 'inactive') {
-			const reply = EmbedBuilder.from(newEmbed)
-				.setTitle('Nothing to resume')
-				.setDescription('There is no paused playback to resume.');
-
-			return interaction.reply({
-				embeds: [reply],
-				flags: [MessageFlags.Ephemeral],
-			});
-		}
-
 		if (interaction.member.voice.channel !== interaction.guild.members.me.voice.channel) {
 			const reply = EmbedBuilder.from(newEmbed)
 				.setTitle('Not my voice channel')
 				.setDescription('Only someone listening from my voice channel can resume the playback.');
-
-			return interaction.reply({
-				embeds: [reply],
-				flags: [MessageFlags.Ephemeral],
-			});
-		}
-
-		if (activeSession.getState(guildId) === 'playing') {
-			const reply = EmbedBuilder.from(newEmbed)
-				.setTitle('Nothing to resume')
-				.setDescription('A track is already playing, use `/pause` if you want to stop it.');
 
 			return interaction.reply({
 				embeds: [reply],
@@ -71,8 +48,18 @@ module.exports = {
 			});
 		}
 
+		if (!timeline.paused) {
+			const reply = EmbedBuilder.from(newEmbed)
+				.setTitle('Nothing to resume')
+				.setDescription('A track is already playing, use `/pause` if you want to stop it.');
+
+			return interaction.reply({
+				embeds: [reply],
+				flags: [MessageFlags.Ephemeral],
+			});
+		}
+
 		timeline.resume();
-		activeSession.set(guildId, 'playing');
 
 		const reply = EmbedBuilder.from(newEmbed)
 			.setTitle('Playback resumed')

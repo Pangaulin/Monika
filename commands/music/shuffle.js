@@ -1,5 +1,4 @@
 const { SlashCommandBuilder, EmbedBuilder, MessageFlags } = require('discord.js');
-const { activeSession } = require('../../utils/cache/session');
 const { newEmbed } = require('../../utils/embed');
 const { useQueue } = require('discord-player');
 
@@ -14,6 +13,7 @@ module.exports = {
 	execute(interaction) {
 		const memberVoiceChannel = interaction.member.voice.channel;
 		const guildId = interaction.guild.id;
+		const queue = useQueue(guildId);
 
 		if (!memberVoiceChannel) {
 			const reply = EmbedBuilder.from(newEmbed)
@@ -26,7 +26,7 @@ module.exports = {
 			});
 		}
 
-		if (!activeSession.get(guildId) || activeSession.getState(guildId) === 'inactive') {
+		if (!queue || queue.size === 0) {
 			const reply = EmbedBuilder.from(newEmbed)
 				.setTitle('Nothing to shuffle')
 				.setDescription('There is no playback running, so the queue can\'t be shuffled.');
@@ -41,19 +41,6 @@ module.exports = {
 			const reply = EmbedBuilder.from(newEmbed)
 				.setTitle('Not my voice channel')
 				.setDescription('Only someone listening from my voice channel can shuffle the queue.');
-
-			return interaction.reply({
-				embeds: [reply],
-				flags: [MessageFlags.Ephemeral],
-			});
-		}
-
-		const queue = useQueue(guildId);
-
-		if (!queue) {
-			const reply = EmbedBuilder.from(newEmbed)
-				.setTitle('Playback already stopped')
-				.setDescription('There is no queue anymore, use `/play` to start some music.');
 
 			return interaction.reply({
 				embeds: [reply],

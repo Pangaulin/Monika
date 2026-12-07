@@ -1,6 +1,5 @@
 const { useTimeline } = require('discord-player');
 const { EmbedBuilder, SlashCommandBuilder, MessageFlags } = require('discord.js');
-const { activeSession } = require('../../utils/cache/session');
 const { newEmbed } = require('../../utils/embed');
 
 module.exports = {
@@ -20,25 +19,6 @@ module.exports = {
 			const reply = EmbedBuilder.from(newEmbed)
 				.setTitle('Not in a voice channel')
 				.setDescription('Join a voice channel first, then try again.');
-
-			return interaction.reply({
-				embeds: [reply],
-				flags: [MessageFlags.Ephemeral],
-			});
-		}
-
-		if (
-			!activeSession.get(guildId) ||
-			activeSession.getState(guildId) === 'paused' ||
-			activeSession.getState(guildId) === 'inactive'
-		) {
-			const reply = EmbedBuilder.from(newEmbed)
-				.setTitle('Nothing to pause')
-				.setDescription('Nothing is playing right now.');
-
-			if (activeSession.getState(guildId) === 'paused') {
-				reply.setDescription('The player is already paused, use `/resume` to keep the music going.');
-			}
 
 			return interaction.reply({
 				embeds: [reply],
@@ -68,9 +48,18 @@ module.exports = {
 			});
 		}
 
-		timeline.pause();
-		activeSession.set(guildId, 'paused');
+		if (timeline.paused) {
+			const reply = EmbedBuilder.from(newEmbed)
+				.setTitle('Nothing to pause')
+				.setDescription('The player is already paused, use `/resume` to keep the music going.');
 
+			return interaction.reply({
+				embeds: [reply],
+				flags: [MessageFlags.Ephemeral],
+			});
+		}
+
+		timeline.pause();
 		const reply = EmbedBuilder.from(newEmbed)
 			.setTitle('Playback paused')
 			.setDescription('The current track is on hold, use `/resume` when you’re ready.');

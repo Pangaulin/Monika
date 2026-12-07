@@ -1,5 +1,4 @@
 const { SlashCommandBuilder, EmbedBuilder, MessageFlags } = require('discord.js');
-const { activeSession } = require('../../utils/cache/session');
 const { newEmbed } = require('../../utils/embed');
 const { useQueue } = require('discord-player');
 
@@ -14,22 +13,12 @@ module.exports = {
 	execute(interaction) {
 		const guildId = interaction.guild.id;
 		const memberVoiceChannel = interaction.member.voice.channel;
+		const queue = useQueue(guildId);
 
 		if (!memberVoiceChannel) {
 			const reply = EmbedBuilder.from(newEmbed)
 				.setTitle('Not in a voice channel')
 				.setDescription('Join a voice channel first, then try again.');
-
-			return interaction.reply({
-				embeds: [reply],
-				flags: [MessageFlags.Ephemeral],
-			});
-		}
-
-		if (!activeSession.get(guildId) || activeSession.getState(guildId) === 'inactive') {
-			const reply = EmbedBuilder.from(newEmbed)
-				.setTitle('Nothing to skip')
-				.setDescription('Nothing is playing right now.');
 
 			return interaction.reply({
 				embeds: [reply],
@@ -48,9 +37,7 @@ module.exports = {
 			});
 		}
 
-		const queue = useQueue(guildId);
-
-		if (!queue) {
+		if (!queue || queue.size === 0) {
 			const reply = EmbedBuilder.from(newEmbed)
 				.setTitle('Playback already stopped')
 				.setDescription('There is no queue anymore, use `/play` to start some music.');

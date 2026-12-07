@@ -8,7 +8,7 @@ module.exports = {
 	 */
 	async execute(client) {
 		client.user.setStatus('dnd');
-		client.user.setActivity('Joue à chercher le snap d\'Alexiayaya', {
+		client.user.setActivity('Doki Doki Literature Club!', {
 			type: ActivityType.Playing,
 		});
 		console.log(`Logged in as ${client.user.tag}`);
