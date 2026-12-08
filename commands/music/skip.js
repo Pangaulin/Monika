@@ -37,7 +37,7 @@ module.exports = {
 			});
 		}
 
-		if (!queue || queue.size === 0) {
+		if (!queue) {
 			const reply = EmbedBuilder.from(newEmbed)
 				.setTitle('Playback already stopped')
 				.setDescription('There is no queue anymore, use `/play` to start some music.');

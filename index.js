@@ -3,12 +3,10 @@ const { Player } = require('discord-player');
 const { YoutubeExtractor } = require('discord-player-youtubei');
 const { SpotifyExtractor } = require('discord-player-spotify');
 const { DeezerExtractor, NodeDecryptor } = require('discord-player-deezer');
-const { initDeezerApi } = require('gerdur-core');
 const fs = require('node:fs');
 const process = require('node:process');
 const path = require('node:path');
 const { token, deezerDecryptionKey, deezerARL } = require('./config.json');
-const { activeSession } = require('./utils/cache/session');
 
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates] });
@@ -25,7 +23,6 @@ async function loadPlayerExtractors() {
 		arl: deezerARL,
 		decryptor: NodeDecryptor,
 	});
-	await initDeezerApi(deezerARL);
 }
 
 client.commands = new Collection();
@@ -71,10 +68,6 @@ player.events.on('playerFinish', (queue) => {
 	if (queue.isEmpty()) {
 		queue.delete();
 	}
-});
-
-player.events.on('queueDelete', (queue) => {
-	activeSession.set(queue.guild.id, 'inactive');
 });
 
 /*

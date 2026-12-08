@@ -1,7 +1,7 @@
 const { Events } = require('discord.js');
-const { activeSession } = require('../../utils/cache/session.js');
 const pauseCommand = require('../../commands/music/pause.js');
 const resumeCommand = require('../../commands/music/resume.js');
+const { useTimeline } = require('discord-player');
 
 module.exports = {
 	name: Events.InteractionCreate,
@@ -9,9 +9,9 @@ module.exports = {
 		if (!interaction.isButton() || interaction.customId !== 'pauseAndResume') {
 			return;
 		}
+		const timeline = useTimeline({ node: interaction.guild.id });
 
-		const state = activeSession.getState(interaction.guild.id);
-		const command = state === 'paused' ? resumeCommand : pauseCommand;
+		const command = timeline.paused == true ? resumeCommand : pauseCommand;
 
 		return command.execute(interaction);
 	},

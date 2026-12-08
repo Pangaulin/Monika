@@ -2,7 +2,7 @@ const { SlashCommandBuilder, EmbedBuilder, MessageFlags, ButtonStyle, ActionRowB
 const { useMainPlayer } = require('discord-player');
 const { newEmbed } = require('../../utils/embed');
 const { stringIsAValidUrl, recognizeURL } = require('../../utils/helpers/url.js');
-const { searchTitle } = require('../../utils/helpers/youtube_search.js');
+const youtubesearchapi = require('youtube-search-api');
 
 module.exports = {
 	data: new SlashCommandBuilder()
@@ -25,7 +25,7 @@ module.exports = {
 		}
 
 		try {
-			const results = await searchTitle(focusedValue, 25);
+			const results = await youtubesearchapi.GetListByKeyword(focusedValue, false, 25, [{ type: 'video' }]);
 			const choices = results.items.map((video) => ({ name: video.title, value: video.title }));
 
 			await interaction.respond(choices);
@@ -93,60 +93,8 @@ module.exports = {
 		if (stringIsAValidUrl(query)) {
 			const reply = EmbedBuilder.from(newEmbed);
 			const playlist = await recognizeURL(query);
-			console.log(playlist);
 			switch (playlist.type) {
-			case 'youtube': {
-				await player.play(memberVoiceChannel, playlist.url);
-				reply.setTitle('Track added to the queue')
-					.setDescription('The link has been queued, but I could not fetch its details.');
-
-				if (playlist.data) {
-					const thumbnail = playlist.data.thumbnail.thumbnails[0].url ?? noThumbnail;
-					reply.setDescription(`**${playlist.data.title}** is now in the queue.`)
-						.setThumbnail(thumbnail);
-				}
-
-				return interaction.editReply({
-					embeds: [reply],
-					components: [row],
-				});
-			}
-			case 'deezer-song': {
-				await player.play(memberVoiceChannel, playlist.url);
-
-				reply.setTitle('Track added to the queue')
-					.setDescription(`**${playlist.data.author} - ${playlist.data.title}** is now in queue`)
-					.setThumbnail(playlist.data.thumbnail ?? noThumbnail);
-
-				return interaction.editReply({
-					embeds: [reply],
-					components: [row],
-				});
-			}
-			case 'deezer-playlist': {
-				await player.play(memberVoiceChannel, playlist.url);
-
-				reply.setTitle('Playlist added to the queue')
-					.setDescription(`All the tracks of **${playlist.data.title}** are now in queue`)
-					.setThumbnail(playlist.data.thumbnail ?? noThumbnail);
-
-				return interaction.editReply({
-					embeds: [reply],
-					components: [row],
-				});
-			}
-			case 'deezer-album': {
-				await player.play(memberVoiceChannel, playlist.url);
-				reply.setTitle('Album added to the queue')
-					.setDescription(`All the tracks of **${playlist.data.author} - ${playlist.data.title}** are now in queue`)
-					.setThumbnail(playlist.data.thumbnail ?? noThumbnail);
-
-				return interaction.editReply({
-					embeds: [reply],
-					components: [row],
-				});
-			}
-			case 'spotify-song': {
+			case 'song': {
 				await player.play(memberVoiceChannel, playlist.url);
 				reply.setTitle('Track added to the queue')
 					.setDescription(`**${playlist.data.author} - ${playlist.data.title}** is now in the queue.`)
@@ -157,10 +105,10 @@ module.exports = {
 					components: [row],
 				});
 			}
-			case 'spotify-playlist': {
+			case 'playlist': {
 				await player.play(memberVoiceChannel, playlist.url);
 				reply.setTitle('Playlist queued')
-					.setDescription(`**${playlist.data.tracks.length}** ${playlist.data.tracks.length > 1 ? 'tracks' : 'track'} from **${playlist.data.title}** are now in the queue.`)
+					.setDescription(`**${playlist.data.tracks.length}** ${playlist.data.tracks.length === 1 ? 'track' : 'tracks'} from **${playlist.data.title}** are now in the queue.`)
 					.setThumbnail(playlist.data?.thumbnail ?? noThumbnail);
 
 				return interaction.editReply({
@@ -168,23 +116,21 @@ module.exports = {
 					components: [row],
 				});
 			}
-			case 'spotify-album': {
+			case 'album': {
 				await player.play(memberVoiceChannel, playlist.url);
 				reply.setTitle('Album added to the queue')
-					.setDescription(`All the tracks of **${playlist.data.author.name} - ${playlist.data.title}** are now in queue`)
-					.setThumbnail(playlist.data.thumbnail ?? noThumbnail);
+					.setDescription(`All the tracks of **${playlist.data.author} - ${playlist.data.title}** are now in queue`)
+					.setThumbnail(playlist.data?.thumbnail ?? noThumbnail);
 
 				return interaction.editReply({
 					embeds: [reply],
 					components: [row],
 				});
 			}
-
 			case 'unsupported':
 			default: {
 				reply.setTitle('Unsupported link')
-					.setDescription('I can only play YouTube, Deezer or Spotify links for now.');
-
+					.setDescription('Unsupported platform or invalid link. Only valid YouTube, Deezer and Spotify links are accepted.');
 				return interaction.editReply({
 					embeds: [reply],
 				});
@@ -194,7 +140,7 @@ module.exports = {
 
 		let results;
 		try {
-			results = await searchTitle(query, 25);
+			results = await youtubesearchapi.GetListByKeyword(query, false, 25, [{ type: 'video' }]);
 		}
 		catch (error) {
 			console.error(error);
@@ -220,13 +166,14 @@ module.exports = {
 		}
 
 		try {
-			const thumbnail = video.thumbnail.thumbnails[0].url ?? noThumbnail;
+			const youtubeLink = 'https://youtu.be/' + video.id;
+			const data = await player.search(youtubeLink);
 			const reply = EmbedBuilder.from(newEmbed)
 				.setTitle('Track added to the queue')
-				.setDescription(`**${video.title}** is now in the queue.`)
-				.setThumbnail(thumbnail);
+				.setDescription(`[**${data.tracks[0].title}**](${youtubeLink}) by **${data.tracks[0].author}** is now in the queue.`)
+				.setThumbnail(data.tracks[0].thumbnail);
 
-			await player.play(memberVoiceChannel, 'https://youtu.be/' + video.id);
+			await player.play(memberVoiceChannel, youtubeLink);
 
 			return interaction.editReply({
 				embeds: [reply],
