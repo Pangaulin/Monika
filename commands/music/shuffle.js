@@ -26,7 +26,7 @@ module.exports = {
 			});
 		}
 
-		if (!queue || queue.size === 0) {
+		if (!queue) {
 			const reply = EmbedBuilder.from(newEmbed)
 				.setTitle('Nothing to shuffle')
 				.setDescription('There is no playback running, so the queue can\'t be shuffled.');
