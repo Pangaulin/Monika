@@ -1,4 +1,4 @@
-const { SlashCommandBuilder, EmbedBuilder, MessageFlags, ButtonStyle, ActionRowBuilder, ButtonBuilder } = require('discord.js');
+const { SlashCommandBuilder, EmbedBuilder, MessageFlags, ButtonStyle, ActionRowBuilder, ButtonBuilder, InteractionContextType } = require('discord.js');
 const { useMainPlayer } = require('discord-player');
 const { newEmbed } = require('../../utils/embed');
 const { stringIsAValidUrl, recognizeURL } = require('../../utils/helpers/url.js');
@@ -8,7 +8,7 @@ module.exports = {
 	data: new SlashCommandBuilder()
 		.setName('play')
 		.setDescription('Play a music from a streaming service (Youtube, Deezer, Spotify)')
-		.setDMPermission(false)
+		.setContexts(InteractionContextType.Guild)
 		.addStringOption((option) =>
 			option.setName('query')
 				.setDescription('YouTube, Deezer or Spotify link or YouTube query')

@@ -1,12 +1,12 @@
 const { useQueue } = require('discord-player');
-const { SlashCommandBuilder, EmbedBuilder, MessageFlags } = require('discord.js');
+const { SlashCommandBuilder, EmbedBuilder, MessageFlags, InteractionContextType } = require('discord.js');
 const { newEmbed } = require('../../utils/embed');
 
 module.exports = {
 	data: new SlashCommandBuilder()
 		.setName('stop')
 		.setDescription('Stop the player and clear the current queue')
-		.setDMPermission(false),
+		.setContexts(InteractionContextType.Guild),
 	/**
 	 * @param { import('discord.js').CommandInteraction } interaction
 	 */

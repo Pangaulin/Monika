@@ -1,12 +1,12 @@
 const { useTimeline } = require('discord-player');
-const { EmbedBuilder, SlashCommandBuilder, MessageFlags } = require('discord.js');
+const { EmbedBuilder, SlashCommandBuilder, MessageFlags, InteractionContextType } = require('discord.js');
 const { newEmbed } = require('../../utils/embed');
 
 module.exports = {
 	data: new SlashCommandBuilder()
 		.setName('pause')
 		.setDescription('Pause the current track')
-		.setDMPermission(false),
+		.setContexts(InteractionContextType.Guild),
 	/**
 	 * @param { import('discord.js').CommandInteraction } interaction
 	 */

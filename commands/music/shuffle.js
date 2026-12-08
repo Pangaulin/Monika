@@ -1,4 +1,4 @@
-const { SlashCommandBuilder, EmbedBuilder, MessageFlags } = require('discord.js');
+const { SlashCommandBuilder, EmbedBuilder, MessageFlags, InteractionContextType } = require('discord.js');
 const { newEmbed } = require('../../utils/embed');
 const { useQueue } = require('discord-player');
 
@@ -6,7 +6,7 @@ module.exports = {
 	data: new SlashCommandBuilder()
 		.setName('shuffle')
 		.setDescription('Shuffle the current queue')
-		.setDMPermission(false),
+		.setContexts(InteractionContextType.Guild),
 	/**
 	 * @param { import('discord.js').CommandInteraction } interaction
 	 */
