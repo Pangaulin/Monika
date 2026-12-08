@@ -119,7 +119,7 @@ module.exports = {
 			case 'album': {
 				await player.play(memberVoiceChannel, playlist.url);
 				reply.setTitle('Album added to the queue')
-					.setDescription(`All the tracks of **${playlist.data.author} - ${playlist.data.title}** are now in queue`)
+					.setDescription(`All the tracks of **${playlist.data.author.name} - ${playlist.data.title}** are now in queue`)
 					.setThumbnail(playlist.data?.thumbnail ?? noThumbnail);
 
 				return interaction.editReply({

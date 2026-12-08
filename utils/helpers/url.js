@@ -29,7 +29,6 @@ async function recognizeURL(url) {
 	const urlObj = new URL(rawUrl);
 	const player = useMainPlayer();
 	const data = await player.search(rawUrl);
-	console.log(data);
 	if ((urlObj.hostname.includes('youtu') && !urlObj.hostname.includes('music.youtube.com')) || urlObj.hostname.includes('deezer') || urlObj.hostname.includes('spotify')) {
 		if (!data.playlist && data.hasTracks()) {
 			return { type: 'song', url: rawUrl, data: data.tracks[0] };
