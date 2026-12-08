@@ -4,7 +4,7 @@ Monika is a Discord music bot. This version is a full rewrite of the old bot.
 
 ## Features
 
-- Plays YouTube videos, playlists or text searches, with autocomplete in `/play`. YouTube music links are not supported.
+- Plays YouTube videos, playlists or text searches, with autocomplete in `/play`. YouTube Music links are not supported.
 - Plays Deezer tracks, playlists and albums, including `link.deezer.com` short links.
 - Plays Spotify tracks playlists and albums, by bridging tracks to YouTube Music.
 - Controls playback with slash commands or the buttons under the now-playing message: skip, pause/resume, shuffle, stop.
