@@ -42,7 +42,6 @@ Monika is a Discord music bot. This version is a full rewrite of the old bot.
      "token": "Discord bot token",
      "clientId": "Discord application ID",
      "deezerDecryptionKey": "Deezer extractor decryption key",
-     "deezerARL": "ARL cookie of the Deezer account used for the catalog"
    }
    ```
 4. Run `node deploy.js` once to register the commands, then `node --openssl-legacy-provider index.js` to start the bot.

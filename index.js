@@ -6,7 +6,7 @@ const { DeezerExtractor, NodeDecryptor } = require('discord-player-deezer');
 const fs = require('node:fs');
 const process = require('node:process');
 const path = require('node:path');
-const { token, deezerDecryptionKey, deezerARL } = require('./config.json');
+const { token, deezerDecryptionKey } = require('./config.json');
 
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates] });
@@ -20,7 +20,6 @@ async function loadPlayerExtractors() {
 	});
 	await player.extractors.register(DeezerExtractor, {
 		decryptionKey: deezerDecryptionKey,
-		arl: deezerARL,
 		decryptor: NodeDecryptor,
 	});
 }
