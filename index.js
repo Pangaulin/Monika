@@ -75,7 +75,10 @@ player.events.on('playerFinish', (queue) => {
 	caught: otherwise a rejected promise here takes the bot down on startup.
 */
 loadPlayerExtractors()
-	.catch((error) => console.error('Could not load the player extractors:', error))
+	.catch((error) => {
+		console.error('Could not load the player extractors:', error);
+		process.exit(1);
+	})
 	.then(() => client.login(token))
 	.catch((error) => {
 		console.error('Could not log in to Discord:', error);
